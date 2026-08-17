@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a GitHub Pages site is put together</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232a78d6'/%3E%3Cpath d='M9 8v14h9' stroke='white' stroke-width='3.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  :root{
+    --surface-1:#fcfcfb; --plane:#f9f9f7; --text-primary:#0b0b0b; --text-secondary:#52514e;
+    --text-muted:#898781; --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,0.10);
+    --accent:#2a78d6; --accent-deep:#256abf; --wash:rgba(42,120,214,0.10);
+    --ghost:rgba(11,11,11,0.045); --good:#0ca30c; --good-text:#006300; --warn:#fab219;
+    --code-bg:#f0efec;
+  }
+  @media (prefers-color-scheme:dark){ :root:where(:not([data-theme="light"])){
+    --surface-1:#1a1a19; --plane:#0d0d0d; --text-primary:#fff; --text-secondary:#c3c2b7;
+    --text-muted:#898781; --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.10);
+    --accent:#3987e5; --accent-deep:#3987e5; --wash:rgba(57,135,229,0.16);
+    --ghost:rgba(255,255,255,0.06); --good-text:#0ca30c; --code-bg:#242422; } }
+  :root[data-theme="dark"]{
+    --surface-1:#1a1a19; --plane:#0d0d0d; --text-primary:#fff; --text-secondary:#c3c2b7;
+    --text-muted:#898781; --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.10);
+    --accent:#3987e5; --accent-deep:#3987e5; --wash:rgba(57,135,229,0.16);
+    --ghost:rgba(255,255,255,0.06); --good-text:#0ca30c; --code-bg:#242422; }
+
+  html,body{margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--plane);
+    color:var(--text-primary);-webkit-font-smoothing:antialiased;line-height:1.6;
+    padding:44px 24px 72px}
+  .wrap{max-width:880px;margin:0 auto}
+  #themeBtn{position:absolute;top:24px;right:24px;border:1.5px solid var(--axis);
+    background:var(--surface-1);color:var(--text-secondary);border-radius:9px;
+    padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer}
+
+  h1{font-size:28px;letter-spacing:-0.02em;margin:0 0 8px}
+  .lede{font-size:15.5px;color:var(--text-secondary);margin:0 0 6px;max-width:64ch}
+  h2{font-size:19px;letter-spacing:-0.015em;margin:44px 0 12px;padding-top:22px;
+    border-top:1px solid var(--grid)}
+  h3{font-size:14.5px;margin:24px 0 8px}
+  p{font-size:14.5px;color:var(--text-secondary);margin:0 0 13px}
+  strong{color:var(--text-primary)}
+  code{background:var(--code-bg);padding:1.5px 6px;border-radius:4px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.8px;
+    color:var(--text-primary)}
+
+  .rule{background:var(--wash);border:1px solid var(--border);border-left:3px solid var(--accent);
+    border-radius:9px;padding:16px 19px;margin:22px 0 30px}
+  .rule .tag{font-size:10.5px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;
+    color:var(--accent);display:block;margin-bottom:5px}
+  .rule p{font-size:16px;color:var(--text-primary);margin:0;line-height:1.5}
+
+  /* ---- the tree → url diagram ---- */
+  .diagram{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;
+    overflow:hidden;margin:20px 0 8px}
+  .dg-head{display:grid;grid-template-columns:1fr 34px 1fr;gap:0;
+    border-bottom:1px solid var(--grid);background:var(--ghost)}
+  .dg-head div{font-size:10.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;
+    color:var(--text-muted);padding:9px 18px}
+  .dg-row{display:grid;grid-template-columns:1fr 34px 1fr;gap:0;align-items:center;
+    border-bottom:1px solid var(--grid)}
+  .dg-row:last-child{border-bottom:none}
+  .dg-row.dim{opacity:.55}
+  .dg-file,.dg-url{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:12.6px;padding:11px 18px;line-height:1.45;word-break:break-all}
+  .dg-file{color:var(--text-primary);white-space:pre}
+  .dg-url{color:var(--accent-deep);border-left:1px solid var(--grid)}
+  .dg-arrow{text-align:center;color:var(--text-muted);font-size:15px}
+  .dg-note{font-size:12.5px;color:var(--text-muted);padding:11px 0;text-align:center}
+  .cap{font-size:12.5px;color:var(--text-muted);margin:0 0 30px}
+
+  /* ---- side by side ---- */
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0 8px}
+  .box{background:var(--surface-1);border:1px solid var(--border);border-radius:11px;padding:17px 19px}
+  .box h4{font-size:14px;margin:0 0 3px}
+  .box .kind{font-size:10.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;
+    color:var(--text-muted);margin:0 0 8px}
+  .box p{font-size:13.5px;margin:0}
+
+  /* ---- steps ---- */
+  ol.steps{counter-reset:s;list-style:none;padding:0;margin:16px 0 8px}
+  ol.steps li{counter-increment:s;position:relative;padding:0 0 16px 40px;font-size:14.5px;
+    color:var(--text-secondary)}
+  ol.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;
+    border-radius:50%;background:var(--accent-deep);color:#fff;font-size:13px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif}
+  :root[data-theme="dark"] ol.steps li::before{color:#0d0d0d}
+  @media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) ol.steps li::before{color:#0d0d0d}}
+
+  ul.gotcha{list-style:none;padding:0;margin:14px 0 8px}
+  ul.gotcha li{font-size:14px;color:var(--text-secondary);padding:9px 0 9px 26px;position:relative;
+    border-bottom:1px solid var(--grid)}
+  ul.gotcha li:last-child{border-bottom:none}
+  ul.gotcha li::before{content:"";position:absolute;left:4px;top:16px;width:8px;height:8px;
+    border-radius:2px;background:var(--warn)}
+
+  footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--grid);
+    font-size:12.5px;color:var(--text-muted)}
+  @media (max-width:640px){
+    .two{grid-template-columns:1fr}
+    .dg-head,.dg-row{grid-template-columns:1fr}
+    .dg-arrow{display:none}
+    .dg-url{border-left:none;border-top:1px dashed var(--grid)}
+  }
+  @media print{body{background:#fff;padding:0}#themeBtn{display:none}}
+</style>
+</head>
+<body>
+<button id="themeBtn">Dark</button>
+<div class="wrap">
+
+<h1>How a GitHub Pages site is put together</h1>
+<p class="lede">You had it right. <code>index.html</code> is the landing page. The part
+that trips everyone up is that it is the landing page <em>of the folder it sits in</em>,
+not of the whole site, and you get to have as many of them as you have folders.</p>
+
+<div class="rule">
+  <span class="tag">The one rule</span>
+  <p>A web address that ends in a slash serves the <code>index.html</code> inside that
+  folder. Every folder can have its own.</p>
+</div>
+
+<h2>Folders on the left, web addresses on the right</h2>
+<p>These are the same thing seen twice. On the left is what sits in your repository.
+On the right is the address that files turns into once GitHub Pages is switched on.</p>
+
+<div class="diagram">
+  <div class="dg-head"><div>What you upload</div><div></div><div>What people type</div></div>
+
+  <div class="dg-row">
+    <div class="dg-file">lim-state-dashboards/
+└─ <strong>index.html</strong></div>
+    <div class="dg-arrow">→</div>
+    <div class="dg-url">…github.io/lim-state-dashboards/</div>
+  </div>
+
+  <div class="dg-row">
+    <div class="dg-file">   └─ mississippi/
+        └─ <strong>index.html</strong></div>
+    <div class="dg-arrow">→</div>
+    <div class="dg-url">…/lim-state-dashboards/mississippi/</div>
+  </div>
+
+  <div class="dg-row">
+    <div class="dg-file">   └─ mississippi/
+        └─ methods.html</div>
+    <div class="dg-arrow">→</div>
+    <div class="dg-url">…/mississippi/methods.html</div>
+  </div>
+
+  <div class="dg-row dim">
+    <div class="dg-file">   └─ south-carolina/
+        └─ <strong>index.html</strong></div>
+    <div class="dg-arrow">→</div>
+    <div class="dg-url">…/lim-state-dashboards/south-carolina/</div>
+  </div>
+
+  <div class="dg-row dim">
+    <div class="dg-file">   └─ texas/
+        └─ <strong>index.html</strong></div>
+    <div class="dg-arrow">→</div>
+    <div class="dg-url">…/lim-state-dashboards/texas/</div>
+  </div>
+</div>
+<p class="cap">Greyed rows are states you have not built yet. Notice that only the
+folder name changes, and the file inside is always called <code>index.html</code>.</p>
+
+<h3>Why the file is named <code>index.html</code> and not <code>mississippi.html</code></h3>
+<p>Both would work. The difference is what the address looks like and how the files
+sit together. <code>mississippi.html</code> at the top level gives you
+<code>…/mississippi.html</code>, and its methods page has to be named
+<code>mississippi-methods.html</code> so it doesn't collide with Texas's. Once you
+have forty states that is eighty files in one pile. A folder per state gives you
+<code>…/mississippi/</code>, keeps that state's two files together, and means every
+state uses the same two filenames.</p>
+
+<h2>Two things that both get called "the site"</h2>
+<div class="two">
+  <div class="box">
+    <p class="kind">Repository</p>
+    <h4>The filing cabinet</h4>
+    <p>What you see on github.com. Folders, files, and the history of every change.
+    Nobody reads a dashboard here, they read the raw code. This is where you upload
+    and edit.</p>
+  </div>
+  <div class="box">
+    <p class="kind">GitHub Pages</p>
+    <h4>The actual website</h4>
+    <p>A free web server GitHub points at that repository. Switch it on once in
+    Settings. From then on, anything you commit to the repo shows up at the public
+    address about a minute later.</p>
+  </div>
+</div>
+<p class="cap">One repository, one Pages site. That is why all fifty states live in a
+single repository rather than fifty of them.</p>
+
+<h2>Adding a state, start to finish</h2>
+<ol class="steps">
+  <li>Make a folder named for the state, lowercase, hyphens instead of spaces:
+    <code>south-carolina</code>.</li>
+  <li>Put the dashboard inside it named <code>index.html</code> and the methods page
+    named <code>methods.html</code>. Same two names every time.</li>
+  <li>Open the site's top-level <code>index.html</code> and add one entry to the
+    <code>BUILT</code> list at the top. The state turns blue on the map and appears
+    in the list automatically.</li>
+  <li>Commit. The new page is live in about a minute at
+    <code>…/lim-state-dashboards/south-carolina/</code>.</li>
+</ol>
+<p>Nothing in the states you already published has to change. That is the whole point
+of the layout.</p>
+
+<h2>Things that quietly go wrong</h2>
+<ul class="gotcha">
+  <li><strong>A capital letter in the filename.</strong> <code>Index.html</code> is not
+  <code>index.html</code>. Web servers care; your Mac does not, so it works locally and
+  breaks online.</li>
+  <li><strong>Spaces in folder names.</strong> <code>south carolina</code> becomes
+  <code>south%20carolina</code> in the address. Use a hyphen.</li>
+  <li><strong>Uploading the enclosing folder instead of its contents.</strong> You end
+  up with <code>…/lim-state-dashboards/lim-state-dashboards/</code>. Drag the files and
+  folders that were <em>inside</em>, not the wrapper.</li>
+  <li><strong>Waiting for it to appear instantly.</strong> A commit takes roughly a
+  minute to reach the live site, and your browser may hold the old version. Hard-refresh
+  with Shift and reload.</li>
+  <li><strong>A private repository is not a private site.</strong> Making the repo
+  private hides the source files. The published dashboards stay readable by anyone with
+  the address unless you are on GitHub Enterprise Cloud.</li>
+</ul>
+
+<footer>Leader in Me research · FranklinCovey</footer>
+</div>
+
+<script>
+  var btn = document.getElementById('themeBtn');
+  btn.addEventListener('click', function(){
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+    btn.textContent = dark ? 'Dark' : 'Light';
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leader in Me — State Growth Dashboards</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232a78d6'/%3E%3Cpath d='M9 8v14h9' stroke='white' stroke-width='3.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  :root{
+    --surface-1:#fcfcfb; --plane:#f9f9f7; --text-primary:#0b0b0b; --text-secondary:#52514e;
+    --text-muted:#898781; --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,0.10);
+    --accent:#2a78d6; --tile-live:#256abf; --tile-live-ink:#ffffff;
+    --wash-1:rgba(42,120,214,0.10); --ghost:rgba(11,11,11,0.045);
+  }
+  @media (prefers-color-scheme:dark){ :root:where(:not([data-theme="light"])){
+    --surface-1:#1a1a19; --plane:#0d0d0d; --text-primary:#fff; --text-secondary:#c3c2b7;
+    --text-muted:#898781; --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.10);
+    --accent:#3987e5; --tile-live:#3987e5; --tile-live-ink:#0d0d0d;
+    --wash-1:rgba(57,135,229,0.16); --ghost:rgba(255,255,255,0.06); } }
+  :root[data-theme="dark"]{
+    --surface-1:#1a1a19; --plane:#0d0d0d; --text-primary:#fff; --text-secondary:#c3c2b7;
+    --text-muted:#898781; --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.10);
+    --accent:#3987e5; --tile-live:#3987e5; --tile-live-ink:#0d0d0d;
+    --wash-1:rgba(57,135,229,0.16); --ghost:rgba(255,255,255,0.06); }
+
+  html,body{margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--plane);
+       color:var(--text-primary);-webkit-font-smoothing:antialiased;line-height:1.55;
+       min-height:100vh;padding:40px 24px 64px}
+  .wrap{max-width:1000px;margin:0 auto}
+
+  header.hd{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
+  h1{font-size:26px;letter-spacing:-0.02em;margin:0 0 6px}
+  .sub{font-size:14.5px;color:var(--text-secondary);margin:0;max-width:62ch}
+  #themeBtn{border:1.5px solid var(--axis);background:var(--surface-1);color:var(--text-secondary);
+    border-radius:9px;padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer;flex-shrink:0}
+  #themeBtn:hover{background:var(--ghost)}
+
+  h2.sec{font-size:11px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;
+    color:var(--text-muted);margin:0 0 12px;padding-top:30px;border-top:1px solid var(--grid)}
+  h2.sec:first-of-type{border-top:none}
+
+  /* ---------- tile grid map ---------- */
+  .mapcard{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;
+    padding:20px 22px 18px;margin-top:24px}
+  .maphead{display:flex;justify-content:space-between;align-items:baseline;gap:16px;
+    flex-wrap:wrap;margin-bottom:16px}
+  .counter{font-size:13.5px;color:var(--text-secondary)}
+  .counter b{color:var(--text-primary);font-variant-numeric:tabular-nums}
+  .legend{display:flex;gap:16px;font-size:12px;color:var(--text-secondary)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .lg-sw{width:11px;height:11px;border-radius:3px;flex-shrink:0}
+  .lg-live{background:var(--tile-live)}
+  .lg-none{background:transparent;border:1.5px solid var(--axis)}
+
+  #map{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;max-width:640px;margin:0 auto}
+  .tile{aspect-ratio:1/1;border-radius:5px;display:flex;align-items:center;justify-content:center;
+    font-size:11.5px;font-weight:700;letter-spacing:0.01em;text-decoration:none;
+    border:1.5px solid var(--grid);color:var(--text-muted);background:transparent;
+    font-variant-numeric:tabular-nums}
+  .tile.live{background:var(--tile-live);border-color:var(--tile-live);color:var(--tile-live-ink)}
+  .tile.live:hover,.tile.live:focus-visible{outline:2px solid var(--text-primary);outline-offset:2px}
+  .tile:not(.live){cursor:default}
+  .maphint{font-size:12px;color:var(--text-muted);text-align:center;margin:14px 0 0}
+
+  /* ---------- live dashboard cards ---------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+  .card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;
+    padding:19px 21px 17px;display:flex;flex-direction:column}
+  .card h3{font-size:18px;letter-spacing:-0.015em;margin:0 0 4px}
+  .card .meta{font-size:12px;color:var(--text-muted);margin:0 0 11px;font-variant-numeric:tabular-nums}
+  .card .blurb{font-size:13.5px;color:var(--text-secondary);margin:0 0 16px;flex:1}
+  .actions{display:flex;gap:9px;flex-wrap:wrap}
+  .btn{border:1.5px solid var(--accent);background:var(--accent);color:#fff;border-radius:9px;
+    padding:8px 15px;font-size:13px;font-weight:600;text-decoration:none;display:inline-block}
+  .btn:hover{opacity:.9}
+  .btn.ghost{background:transparent;color:var(--text-secondary);border-color:var(--axis)}
+  .btn.ghost:hover{background:var(--ghost);opacity:1}
+
+  /* ---------- alphabetical index ---------- */
+  #index{column-width:180px;column-gap:22px;list-style:none;padding:0;margin:0}
+  #index li{font-size:13px;padding:3px 0;display:flex;align-items:center;gap:7px;
+    break-inside:avoid}
+  #index .dot{width:7px;height:7px;border-radius:50%;background:var(--tile-live);flex-shrink:0}
+  #index .dot.off{background:transparent;border:1.5px solid var(--grid)}
+  #index a{color:var(--accent);text-decoration:none;font-weight:600}
+  #index a:hover{text-decoration:underline}
+  #index .off-name{color:var(--text-muted)}
+
+  footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--grid);
+    font-size:12.5px;color:var(--text-muted)}
+  @media (max-width:560px){ .tile{font-size:9px} body{padding:28px 14px 48px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hd">
+  <div>
+    <h1>Leader in Me — State Growth Dashboards</h1>
+    <p class="sub">One dashboard per state, each built from DOMO school records and that
+    state's own public report card data. Every dashboard has a methods page next to it
+    showing exactly how its numbers were made.</p>
+  </div>
+  <button id="themeBtn">Dark</button>
+</header>
+
+<div class="mapcard">
+  <div class="maphead">
+    <span class="counter"><b id="countBuilt">0</b> of 51 dashboards built</span>
+    <span class="legend">
+      <span><i class="lg-sw lg-live"></i>Dashboard ready</span>
+      <span><i class="lg-sw lg-none"></i>Not built yet</span>
+    </span>
+  </div>
+  <div id="map" role="list" aria-label="United States, one tile per state"></div>
+  <p class="maphint">Blue states are clickable. Everything else is waiting on a build.</p>
+</div>
+
+<h2 class="sec">Open a dashboard</h2>
+<div class="grid" id="cards"></div>
+
+<h2 class="sec">All states</h2>
+<ul id="index"></ul>
+
+<footer>Leader in Me research · FranklinCovey · internal working dashboards</footer>
+</div>
+
+<script>
+/* =======================================================================
+   EDIT ME — this is the only part you change when a dashboard is ready.
+   Add one entry keyed by the two-letter state code. The "folder" value is
+   the name of the folder you put that state's index.html inside.
+   ======================================================================= */
+const BUILT = {
+  MS: {
+    folder:   "mississippi",
+    meta:     "888 schools · 2014-15 through 2024-25 · rebuilt 17 Aug 2026",
+    blurb:    "Leader in Me growth against state comparison schools, with MAAP subject " +
+              "results, report card letter grades, growth, CCR, college enrollment, " +
+              "suspensions and ACT junior results."
+  }
+  // , SC: { folder:"south-carolina", meta:"...", blurb:"..." }
+};
+/* ===================== stop editing here ============================== */
+
+
+// Every state + DC, with its position on the tile map (row, column).
+const STATES = [
+  ["AK","Alaska",1,1],        ["ME","Maine",1,12],
+  ["VT","Vermont",2,11],      ["NH","New Hampshire",2,12],
+  ["WA","Washington",3,2],    ["ID","Idaho",3,3],        ["MT","Montana",3,4],
+  ["ND","North Dakota",3,5],  ["MN","Minnesota",3,6],    ["WI","Wisconsin",3,7],
+  ["MI","Michigan",3,8],      ["NY","New York",3,10],    ["MA","Massachusetts",3,11],
+  ["RI","Rhode Island",3,12],
+  ["OR","Oregon",4,2],        ["NV","Nevada",4,3],       ["WY","Wyoming",4,4],
+  ["SD","South Dakota",4,5],  ["IA","Iowa",4,6],         ["IL","Illinois",4,7],
+  ["IN","Indiana",4,8],       ["OH","Ohio",4,9],         ["PA","Pennsylvania",4,10],
+  ["NJ","New Jersey",4,11],   ["CT","Connecticut",4,12],
+  ["CA","California",5,2],    ["UT","Utah",5,3],         ["CO","Colorado",5,4],
+  ["NE","Nebraska",5,5],      ["MO","Missouri",5,6],     ["KY","Kentucky",5,7],
+  ["WV","West Virginia",5,8], ["VA","Virginia",5,9],     ["MD","Maryland",5,10],
+  ["DE","Delaware",5,11],
+  ["AZ","Arizona",6,3],       ["NM","New Mexico",6,4],   ["KS","Kansas",6,5],
+  ["AR","Arkansas",6,6],      ["TN","Tennessee",6,7],    ["NC","North Carolina",6,8],
+  ["SC","South Carolina",6,9],["DC","District of Columbia",6,10],
+  ["OK","Oklahoma",7,5],      ["LA","Louisiana",7,6],    ["MS","Mississippi",7,7],
+  ["AL","Alabama",7,8],       ["GA","Georgia",7,9],
+  ["HI","Hawaii",8,1],        ["TX","Texas",8,5],        ["FL","Florida",8,10]
+];
+
+const map = document.getElementById("map");
+const cards = document.getElementById("cards");
+const index = document.getElementById("index");
+
+STATES.forEach(function(s){
+  const code = s[0], name = s[1], row = s[2], col = s[3];
+  const built = BUILT[code];
+
+  // --- map tile ---
+  const tile = document.createElement(built ? "a" : "div");
+  tile.className = "tile" + (built ? " live" : "");
+  tile.textContent = code;
+  tile.style.gridRow = row;
+  tile.style.gridColumn = col;
+  tile.setAttribute("role", "listitem");
+  if (built) {
+    tile.href = built.folder + "/";
+    tile.title = name + " — open dashboard";
+    tile.setAttribute("aria-label", name + ", dashboard ready");
+  } else {
+    tile.title = name + " — no dashboard yet";
+    tile.setAttribute("aria-label", name + ", no dashboard yet");
+  }
+  map.appendChild(tile);
+
+  // --- alphabetical index row ---
+  const li = document.createElement("li");
+  const dot = document.createElement("i");
+  dot.className = "dot" + (built ? "" : " off");
+  li.appendChild(dot);
+  if (built) {
+    const a = document.createElement("a");
+    a.href = built.folder + "/";
+    a.textContent = name;
+    li.appendChild(a);
+  } else {
+    const sp = document.createElement("span");
+    sp.className = "off-name";
+    sp.textContent = name;
+    li.appendChild(sp);
+  }
+  li.dataset.name = name;
+  index.appendChild(li);
+});
+
+// alphabetise the index list (the map keeps its geographic order)
+Array.from(index.children)
+  .sort(function(a,b){ return a.dataset.name.localeCompare(b.dataset.name); })
+  .forEach(function(li){ index.appendChild(li); });
+
+// --- detail card per built dashboard ---
+STATES.filter(function(s){ return BUILT[s[0]]; }).forEach(function(s){
+  const b = BUILT[s[0]];
+  const c = document.createElement("div");
+  c.className = "card";
+  c.innerHTML =
+    '<h3></h3><p class="meta"></p><p class="blurb"></p>' +
+    '<div class="actions"><a class="btn">Open dashboard</a>' +
+    '<a class="btn ghost">Methods</a></div>';
+  c.querySelector("h3").textContent = s[1];
+  c.querySelector(".meta").textContent = b.meta;
+  c.querySelector(".blurb").textContent = b.blurb;
+  c.querySelectorAll("a")[0].href = b.folder + "/";
+  c.querySelectorAll("a")[1].href = b.folder + "/methods.html";
+  cards.appendChild(c);
+});
+
+document.getElementById("countBuilt").textContent = Object.keys(BUILT).length;
+
+const btn = document.getElementById("themeBtn");
+btn.addEventListener("click", function(){
+  const dark = document.documentElement.getAttribute("data-theme") === "dark";
+  document.documentElement.setAttribute("data-theme", dark ? "light" : "dark");
+  btn.textContent = dark ? "Dark" : "Light";
+});
+</script>
+</body>
+</html>
