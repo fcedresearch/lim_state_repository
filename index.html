@@ -100,8 +100,8 @@
   <div>
     <h1>Leader in Me — State Growth Dashboards</h1>
     <p class="sub">One dashboard per state, each built from DOMO school records and that
-    state's own public report card data. Every dashboard has a methods page next to it
-    showing exactly how its numbers were made.</p>
+    state's own public report card data. Most carry a methods page next to them
+    showing exactly how the numbers were made.</p>
   </div>
   <button id="themeBtn">Dark</button>
 </header>
@@ -134,6 +134,21 @@
    the name of the folder you put that state's index.html inside.
    ======================================================================= */
 const BUILT = {
+  AL: {
+    folder:   "alabama",
+    meta:     "1,331 schools · 2014-15 through 2024-25 · rebuilt 15 Aug 2026",
+    blurb:    "Leader in Me growth against state comparison schools, with DOMO subject " +
+              "test results, SchoolDigger measures, MRA surveys and Alabama SIR " +
+              "discipline incidents."
+  },
+  GA: {
+    folder:   "georgia",
+    methods:  false,        // no methods page written yet
+    meta:     "2,316 schools · 2014-15 through 2024-25 · built 14 Aug 2026",
+    blurb:    "Leader in Me growth against state comparison schools, with DOMO subject " +
+              "test results, SchoolDigger measures, MRA surveys and GaDOE discipline " +
+              "data. Methods page still to come."
+  },
   MS: {
     folder:   "mississippi",
     meta:     "888 schools · 2014-15 through 2024-25 · rebuilt 17 Aug 2026",
@@ -225,15 +240,16 @@ STATES.filter(function(s){ return BUILT[s[0]]; }).forEach(function(s){
   const b = BUILT[s[0]];
   const c = document.createElement("div");
   c.className = "card";
+  const hasMethods = b.methods !== false;
   c.innerHTML =
     '<h3></h3><p class="meta"></p><p class="blurb"></p>' +
     '<div class="actions"><a class="btn">Open dashboard</a>' +
-    '<a class="btn ghost">Methods</a></div>';
+    (hasMethods ? '<a class="btn ghost">Methods</a>' : '') + '</div>';
   c.querySelector("h3").textContent = s[1];
   c.querySelector(".meta").textContent = b.meta;
   c.querySelector(".blurb").textContent = b.blurb;
   c.querySelectorAll("a")[0].href = b.folder + "/";
-  c.querySelectorAll("a")[1].href = b.folder + "/methods.html";
+  if (hasMethods) c.querySelectorAll("a")[1].href = b.folder + "/methods.html";
   cards.appendChild(c);
 });
 
