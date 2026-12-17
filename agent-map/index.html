@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proposed agent map</title>
+<meta name="claude:search" content="An interactive map of the systems our functional teams use, with translucent circles that show which systems each proposed AI agent would need. Select a team or a general agent to show its circle, select two to see where they overlap and what would connect them, and mark each system as right, wrong or missing. It works like a Venn diagram drawn over a data flow chart.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1730);--ink:light-dark(#001B49,#e8edf7);--mute:light-dark(#4a5570,#a9b4cc);--line:light-dark(#d5dbe7,#2a3a5c);--card:light-dark(#f4f6fa,#13234a);--indigo:#001B49;--blue:#3373DF;--yellow:#FFC635;--red:#D72221}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:110px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Helvetica Neue",Helvetica,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.12;margin:0}
+button,select,textarea{font:inherit;color:inherit}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--indigo);color:#fff;padding:16px 20px 14px}
+header .in{max-width:1500px;margin:0 auto}
+header h1{font-size:clamp(22px,2.4vw,32px);font-weight:700;max-width:46ch}
+header p{max-width:100ch;margin:.4em 0 0;color:#dfe6f5;font-size:15px}
+.hl{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:#dfe6f5}
+.hl li{display:flex;align-items:center;gap:8px}
+.hl b{color:#fff}
+.hk{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#fff;color:#001B49;font-weight:700;font-size:13px;flex:none}
+.tag{display:inline-block;background:var(--yellow);color:#001B49;font-weight:700;font-size:13px;border-radius:999px;padding:2px 10px;margin-bottom:8px}
+</style>
+<header><div class="in">
+<h1>Relationships Between Systems and Data</h1>
+<ul class="hl" aria-label="How to read and use this map">
+<li><svg width="34" height="22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#3373DF" fill-opacity=".55"/><circle cx="23" cy="11" r="10" fill="#62BB46" fill-opacity=".55"/></svg><span><b>Circle:</b> a proposed agent and the systems it would need</span></li>
+<li><span class="hk">1</span><span>Select your team's agent to show its circle</span></li>
+<li><span class="hk">+</span><span>Select two agents to see what they share</span></li>
+<li><span class="hk">→</span><span><b>Follow the information</b> to see where each piece starts, how its team shares it and where it moves</span></li>
+</ul>
+</div></header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .in{max-width:1500px;margin:0 auto;padding:10px 20px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp b{font-size:13px;color:var(--mute);font-weight:600;margin-right:2px}
+.ab{border:2px solid var(--c);background:transparent;border-radius:999px;padding:7px 13px;min-height:40px;cursor:pointer;font-size:14px;font-weight:600}
+.ab[aria-pressed=true]{background:var(--c);color:#fff}
+.ab:focus-visible,.tab:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.clr{border:0;background:none;text-decoration:underline;cursor:pointer;font-size:14px;min-height:40px}
+.stat{font-size:14px;color:var(--mute)}
+#walk,#ex{position:sticky;top:64px;z-index:4;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;background:var(--indigo);color:#fff;border-radius:12px;padding:12px 16px;margin-bottom:8px}
+#walk[hidden],#ex[hidden]{display:none}
+.wk-t{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;max-width:980px}.wk-t b{font-size:18px}.wk-t span{color:#dfe6f5;font-size:14px}
+.wk-n{background:var(--yellow);color:#001B49!important;font-weight:700;border-radius:999px;padding:1px 10px}
+.wk-b{display:flex;gap:8px;align-items:center}.wk-b button{min-height:40px}
+#wkBack,#exBack{border:1px solid #fff;background:transparent;color:#fff;border-radius:999px;padding:6px 14px;cursor:pointer}
+#walk .clr,#ex .clr{color:#fff}
+#map.ex-on .node:not(.ex-hit),#map.ex-on .e:not(.ex-hit),#map.ex-on .badge,#map.ex-on #blobs{opacity:.06}
+#map.ex-on .e.ex-hit{stroke-width:5;opacity:1}
+#map.ex-on .node.ex-hit rect{stroke:var(--ink);stroke-width:3;fill-opacity:1}
+.ex-l select{font:inherit;font-weight:700;font-size:17px;border:0;border-radius:8px;padding:5px 8px;min-height:40px;max-width:min(640px,80vw);color:#001B49}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ib{flex:1 1 100%;display:grid;gap:10px 24px;grid-template-columns:minmax(0,1fr);font-size:14.5px;line-height:1.45}
+.ib[hidden]{display:none}
+@media(min-width:1000px){.ib{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.ib p{margin:0 0 6px}.ib b{color:#fff}
+.st{display:inline-block;font-weight:700;font-size:12.5px;border-radius:999px;padding:1px 9px;margin-right:8px;color:#001B49}
+.st.k{background:#9cc3ff}.st.c{background:#d4d8e2}.st.s{background:#ffb3ad}
+#map.ex-on .node.ex-src rect{stroke:var(--blue);stroke-width:4}
+@media(max-width:999px){#ex{position:static}}
+.wk-off{opacity:0!important;pointer-events:none}
+.node.wk-new rect{stroke:var(--blue);stroke-width:2.5}
+#map.wk-ai .e.auto{opacity:.12}#map.wk-ai .e.none,#map.wk-ai .e.hand{stroke-width:3}
+#map .node,#map .e,#map .badge,#lanes>*{transition:opacity .45s}
+
+.go{border:0;background:var(--blue);color:#fff;border-radius:999px;padding:8px 16px;min-height:40px;font-weight:700;cursor:pointer;font-size:14px}
+</style>
+<nav class="bar"><div class="in">
+<div class="grp" id="teamBtns"><b>Team agents</b></div>
+<div class="grp" id="genBtns"><b>General agents</b></div>
+<button class="clr" id="clear" type="button">Clear</button>
+<button type="button" id="wkStart" class="clr">Walk through</button>
+<button type="button" id="exStart" class="clr">Follow the information</button>
+<span id="status" class="stat" hidden></span>
+</div></nav>
+
+<style>
+main{max-width:1500px;margin:0 auto;padding:16px 20px 40px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+
+.mapwrap{border:1px solid var(--line);border-radius:14px;padding:8px}
+svg#map{display:block;width:100%;min-width:1100px;height:auto}
+.lane{font-size:15px;font-weight:700;fill:var(--mute)}
+.node rect{fill:var(--bg);fill-opacity:.62;stroke:var(--line);stroke-width:1.2}
+.node.step rect{fill:var(--card);fill-opacity:.62;stroke-dasharray:4 3}
+.node.planned rect{stroke-dasharray:2 3}
+.node text{font-size:13px;fill:var(--ink);pointer-events:none}
+.node{cursor:pointer}
+.node.on rect{stroke:var(--ink);stroke-width:2}
+.node.dim{opacity:.28}
+.node.sel rect{stroke:var(--blue);stroke-width:3}
+.e{fill:none;stroke-width:1.6}
+.e.auto{stroke:var(--blue)}.e.hand{stroke:#c79500;stroke-dasharray:6 4}.e.none{stroke:var(--red);stroke-dasharray:3 4}.e.unknown,.e.planned{stroke:#8a93a8;stroke-dasharray:2 4}
+.e.dim{opacity:.15}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);padding:8px 6px 2px}
+.legend i{display:inline-block;width:26px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}
+</style>
+<main>
+<section class="mapwrap" aria-label="System map with agent circles">
+<div id="walk" hidden><div class="wk-t"><span class="wk-n" id="wkN"></span><b id="wkH"></b><span id="wkP"></span></div><div class="wk-b"><button type="button" id="wkBack">Back</button><button type="button" id="wkNext" class="go">Next</button><button type="button" id="wkEnd" class="clr">Show the whole map</button></div></div>
+<div id="ex" hidden><div class="wk-t"><span class="wk-n" id="exN"></span><label class="ex-l"><span class="vh">Choose the information to follow</span><select id="exPick"></select></label></div><div class="wk-b"><button type="button" id="exBack">Back</button><button type="button" id="exNext" class="go">Next</button><button type="button" id="exEnd" class="clr">Show the whole map</button></div><div id="exBody" class="ib" hidden></div></div>
+<div class="scroll"><svg id="map" viewBox="0 0 1824 1176" role="img" aria-label="Systems by team, with translucent circles for each selected agent">
+<defs><filter id="goo"><feGaussianBlur stdDeviation="12"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 24 -9"/></filter>
+<marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#8a93a8"/></marker></defs>
+<g id="blobs"></g><g id="lanes"></g><g id="edges"></g><g id="nodes"></g>
+</svg></div>
+<div class="legend"><span><svg width="18" height="18" style="vertical-align:middle;margin-right:6px" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="#D72221"/><text x="9" y="12.5" font-size="10" fill="#fff" text-anchor="middle" font-weight="700">2</text></svg>Open gaps on that system; select a system to read them</span><span><i style="border-color:#3373DF"></i>Automatic</span><span><i style="border-color:#c79500;border-top-style:dashed"></i>Manual entry</span><span><i style="border-color:#D72221;border-top-style:dotted"></i>No connection</span><span><i style="border-color:#8a93a8;border-top-style:dotted"></i>Unknown or planned</span><span>Dashed box: a step people take, not a system</span></div>
+</section>
+
+<style>
+aside{display:grid;gap:14px;align-content:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+#cards{display:contents}
+.card{background:var(--card);border-radius:14px;padding:16px 18px}
+.card h2{font-size:21px}
+.card h3{font-size:15px;margin-top:14px}
+.card p{margin:.45em 0}
+.kind{font-size:13px;color:var(--mute)}
+.lvl{display:inline-block;border-radius:8px;padding:2px 9px;font-weight:700;font-size:13px;background:var(--indigo);color:#fff}
+.mem{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}
+.mem li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:14px;border-bottom:1px solid var(--line);padding:5px 0}
+.mem li>span:first-child{flex:1 1 150px}
+.nt{flex:1 1 100%;border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:36px;background:var(--bg);font:inherit;font-size:13px}
+.mk{display:flex;gap:4px;flex-wrap:wrap}
+.mk button{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-width:44px;min-height:34px;font-size:12px;cursor:pointer}
+.mk button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+textarea{width:100%;min-height:70px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg)}
+.gaps{font-size:14px;color:var(--mute)}
+.badge circle{fill:var(--red)}.badge text{fill:#fff;font-size:12px;font-weight:700;pointer-events:none}
+.badge{pointer-events:none}.badge.dim{opacity:.3}
+.glist{list-style:none;margin:6px 0 0;padding:0;font-size:14px}
+.glist li{border-top:1px solid var(--line);padding:6px 0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
+.glist b{font-variant-numeric:tabular-nums}.glist em{grid-column:2;font-style:normal;font-size:12px;color:var(--mute)}
+#ngap{border-left:6px solid var(--red)}
+@media(min-width:900px){#ngap{position:fixed;right:20px;bottom:20px;width:400px;max-height:62vh;overflow:auto;z-index:6;box-shadow:0 10px 30px rgba(0,27,73,.25);background:var(--bg)}}
+#ngap .x{float:right;border:0;background:none;font-size:22px;cursor:pointer;min-width:40px;min-height:40px;line-height:1}
+.save{font-size:13px;color:var(--mute);margin-top:6px}
+.empty{color:var(--mute)}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;background:var(--bg);border:1px solid var(--line);font-size:12px;margin:2px 2px 0 0}
+</style>
+<aside id="side">
+<div class="card" id="intro">
+<h2>Select an agent to see its circle</h2>
+<p>Team agents serve one functional team. General agents cross team lines and supply what every team agent draws on, such as our Leader in Me content and approved language.</p>
+<p class="kind">The names on this map follow one convention: a system's own name, then a colon and the part of it we mean when a system does several jobs (Salesforce: Opportunities, Domo: K-12 Pipeline). The Names section below the map lists every change.</p>
+</div>
+<div class="card" id="ngap" hidden aria-live="polite"></div>
+<div id="cards"></div>
+<div class="card" id="bridge" hidden></div>
+</aside>
+</main>
+
+
+<style>
+.below{max-width:1500px;margin:0 auto;padding:0 20px 48px;display:grid;gap:20px}
+.below h2{font-size:24px}
+.lv{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.lv div{border-top:4px solid var(--indigo);background:var(--card);border-radius:0 0 12px 12px;padding:12px 14px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+</style>
+<section class="below">
+<div>
+<h2>Capability levels describe how much reasoning each agent's work demands</h2>
+<p class="kind">Each agent card shows the share of its proposed use cases at each level. The levels come from independent evaluations of current models and from our own tests.</p>
+<div class="lv">
+<div><b>Level 1: look up and format</b><p>Answers a question from one verified source and says when the answer is not there. Formats and logs. A fast, low-cost model can do this only if its sources are complete, because the low-cost models guess when an answer is missing.</p></div>
+<div><b>Level 2: draft from what it is given</b><p>Turns a transcript, an article or a template into a follow-up, a newsletter or a report. Needs a strong general model and a person who reviews it.</p></div>
+<div><b>Level 3: reason across sources</b><p>Combines several systems, weighs evidence, offers options a person had not considered and checks its own work. Needs a frontier reasoning model.</p></div>
+</div>
+</div>
+<details id="names"><summary>Names: every system on the scoping page and the name it takes under the convention</summary><div class="scroll"><table class="stack"><thead><tr><th>Name on the scoping page today</th><th>Proposed name or names</th></tr></thead><tbody id="nameRows"></tbody></table></div></details>
+<p class="kind">Built from eight scoping conversations (November 24 to December 14), our reads of HubSpot, Domo, Leader in Me Online and our social accounts, and the gaps on the AI Strategic Pillar Scoping page as of December 16.</p>
+</section>
+
+<script>
+{
+const N=[
+// id,label,lane x,y,kind,gaps
+['hootsuite','Hootsuite',108,90,'s','A2 A27'],['linkedin_page','LinkedIn: Page',276,90,'s','A9'],['linkedin_ads','LinkedIn: Ads',108,150,'s','A8 A31'],['meta_ads','Meta: Ads',276,150,'s','A8 A31'],
+['x','X',108,210,'s','A32'],['youtube','YouTube',276,210,'s','A29'],['spotify','Spotify',108,270,'s','A29'],['apple','Apple Podcasts',276,270,'s','A29'],
+['sellerant','Sellerant Reports',108,330,'s','A29'],['meltwater','Meltwater',276,330,'s','A28'],['advocacy','Employee Advocacy Platform',108,390,'s','A30'],['ga','Google Analytics',276,390,'s','A24'],
+['calendar','Integrated Messaging Calendar',192,460,'s','A12 F5'],['domo_sprout','Domo: Sprout Social History',192,530,'s','A3'],
+['hubspot_forms','HubSpot: Forms',456,90,'s','A25'],['pathfactory','PathFactory',612,90,'s','A25 A26'],['stova','Stova',456,150,'s','A19'],['scoreapp','ScoreApp',612,150,'s',''],
+['hubspot_scoring','HubSpot: Lead Scoring',534,220,'s','A5 A22'],['hubspot_ads','HubSpot: Ads',534,280,'s','A2'],['sixsense','6sense',456,340,'s','A23'],['zoominfo','ZoomInfo',612,340,'s','A23'],
+['agileed','AgileEd ConnectLink',456,400,'s','A23'],['mobly','Mobly',612,400,'s','A23 A33'],['domo_hubspot','Domo: HubSpot Datasets',534,470,'s','A15'],['domo_mql','Domo: Education MQL Pages',534,530,'s','A1 A6 A17'],['groove','Groove',534,600,'s','A20'],
+['meeting','Client meeting',768,90,'t',''],['zoom','Zoom',924,90,'s','D9'],['outlook','Outlook',768,150,'s','B1'],['gong','Gong',924,150,'s','A7 B8'],
+['sf_leads','Salesforce: Leads',768,220,'s','A13 A21'],['sf_opps','Salesforce: Opportunities',924,220,'s','A4 A10 B11'],['sf_accounts','Salesforce: Accounts',846,290,'s','C3 C4 E6 E11'],
+['starbridge','Starbridge',768,360,'s','B7'],['burbio','Burbio',924,360,'s','B10'],['map_maker','Map Maker',768,420,'s',''],['territory','FY27 Territory Plan',924,420,'s','B4'],
+['checkin','FY27 CP+MD Check-In',768,480,'s',''],['forecast_wb','FY27 MD Forecast Workbook',924,480,'s','B3 B5'],['domo_pipeline','Domo: K-12 Pipeline',768,550,'s','B2'],['domo_forecast','Domo: K-12 Forecast',924,550,'s','B6'],
+['domo_leaderboard','Domo: Leaderboard',846,610,'s',''],['forecast_call','Thursday forecast call',846,680,'t',''],
+['rapidquote','RapidQuote',1104,220,'s','C1 C2'],['contract','Signed contract',1104,290,'t','C6'],['cec','CEC fulfillment',1104,360,'t','C7'],['d365','D365',1104,430,'s','C10 C12'],
+['domo_ar','Domo: Open AR Datasets',1104,500,'s','C9 C11 C13'],['missing_po','Domo: Missing-PO Alert',1104,570,'p','C8'],
+['domo_retention','Domo: Retention Dashboard',1272,220,'s','E9'],['domo_quality','Domo: Quality Health',1416,220,'s','E5 E10'],['resource_hub','Retention Resource Hub',1272,290,'s','F6'],['renewal_gpt','My Renewal Partner GPT',1416,290,'s','E12'],
+['impl_sheets','Implementation Tracking Sheets',1272,360,'s','E4'],['renewal_prep','Renewal preparation',1416,360,'t','E1 E2 E3'],['renewal_call','Renewal call',1344,430,'t','E7'],
+['session','Coaching session',1584,90,'t','D4'],['training_orch','Training Orchestra',1728,90,'s','D1'],['journey_reports','Journey: Session Reports',1584,160,'s','D3'],['domo_coaching','Domo: Coaching Day Counts',1728,160,'s','D1'],
+['journey_notes','Journey: FC Team Notes',1584,230,'s','D2 D5 D6'],['coach_ai','Coaching Call Feedback Tool',1728,230,'s','D8'],['journey_activity','Journey: Activity',1584,300,'s','E8 E13'],['journey_mra','Journey: Measurable Results',1728,300,'s',''],
+['kibana','Kibana',1656,370,'s','D10 E7'],['domo_kibana','Domo: Kibana Connector',1656,440,'s','D10'],['limi','Limi',1656,510,'s','E14 F1'],
+['lmo_library','Leader in Me Online: Resource Library',110,812,'s',''],['curriculum','Leader in Me Online: Curriculum',290,812,'s',''],['help_center','Leader in Me Help Center',110,868,'s','F1'],
+['facil_manuals','Facilitator Guides',476,812,'s',''],['training_manuals','Participant Guides',656,812,'s',''],
+['brand','Brand Guidelines',842,812,'s',''],['packets','Product Packet Library',1022,812,'s','F7'],['shop','Leader in Me Shop',842,868,'s','F5'],['messaging','Notion: Marketing Messaging Hub',1022,868,'s',''],
+['one_stop','Research One Stop',1208,812,'s','F4'],['sharepoint_sales','SharePoint: Sales Site',1388,812,'s','F4'],['enable','SharePoint: Enable Greatness',1208,868,'s','F10'],
+['public','Public Sources',1570,812,'s',''],['studies','Published Studies',1730,812,'s',''],
+['approved','Notion: Building Blocks (Approved Wording)',170,1004,'s','F8'],['idx_curriculum','Notion: Curriculum Indexes',460,1004,'s',''],['idx_pl','Notion: Trainings and Learning Sessions',750,1004,'s',''],['studies_idx','Notion: External Studies and Findings',1040,1004,'s',''],['notion_research','Notion: Research Document Library',1330,1004,'s',''],['data_sources','Notion: Data Source Catalog',1620,1004,'s',''],
+['claude_notion','Claude: Live Notion Connection',640,1126,'s',''],['fc_hub','FC AI Hub',1180,1126,'s','F2']
+];
+window.__SYS=N.filter(n=>n[4]==='s').map(n=>[n[0],n[1],n[2],n[3]]);
+const LANES=[['Marketing',192],['Leads and lead scoring',534],['New business',846],['Order-to-cash',1104],['Retention',1344],['Coaching and Leader in Me Online',1656]];
+const E=[
+['hootsuite','linkedin_page','auto'],['hootsuite','x','auto'],['linkedin_ads','hubspot_forms','auto'],['meta_ads','hubspot_forms','auto'],['linkedin_ads','hubspot_ads','auto'],['meta_ads','hubspot_ads','auto'],
+['meta_ads','hubspot_scoring','unknown','A31'],['hubspot_forms','hubspot_scoring','auto'],['pathfactory','hubspot_scoring','auto','A26'],['stova','hubspot_scoring','unknown','A19'],['scoreapp','hubspot_scoring','auto'],
+['sixsense','hubspot_scoring','auto'],['zoominfo','hubspot_scoring','auto'],['agileed','hubspot_scoring','auto'],['mobly','hubspot_scoring','auto'],
+['hubspot_scoring','sf_leads','auto','A13 A21'],['hubspot_scoring','domo_hubspot','auto','A15'],['sf_leads','sf_opps','hand','A7'],['sf_opps','domo_mql','auto','A1 A14'],
+['groove','sf_leads','unknown','A20'],['hootsuite','domo_sprout','none','A27'],['meltwater','domo_hubspot','none','A28'],['sellerant','domo_sprout','none','A29'],
+['meeting','sf_opps','hand','B1'],['outlook','sf_opps','none','B1'],['gong','sf_opps','planned','A7 B8'],['sf_opps','domo_pipeline','auto'],['sf_opps','domo_forecast','auto'],['sf_opps','domo_leaderboard','auto'],
+['domo_forecast','forecast_wb','hand','B5'],['forecast_wb','forecast_call','hand'],['territory','sf_accounts','none','B4'],['starbridge','sf_accounts','planned','B7'],['burbio','sf_accounts','planned'],
+['sf_accounts','rapidquote','hand','C1'],['rapidquote','contract','unknown','C6'],['contract','cec','unknown','C7'],['cec','d365','unknown'],['d365','domo_ar','auto','C9'],['domo_ar','missing_po','planned','C8'],['sf_opps','d365','none','C10'],
+['session','journey_reports','hand','D4'],['journey_reports','journey_notes','unknown','D3'],['journey_notes','kibana','auto','D2'],['journey_activity','kibana','auto'],['journey_mra','kibana','auto'],['kibana','domo_kibana','auto','D10'],
+['training_orch','domo_coaching','auto','D1'],['sf_accounts','journey_notes','auto','D6'],['sf_accounts','domo_retention','auto','E6'],['domo_retention','renewal_prep','hand','E1'],['renewal_prep','renewal_call','hand'],
+['journey_activity','domo_quality','unknown','E10'],['journey_activity','limi','auto'],['help_center','limi','auto','F1'],['lmo_library','limi','auto'],['curriculum','limi','auto'],['journey_mra','limi','auto'],['curriculum','idx_curriculum','hand'],['lmo_library','idx_curriculum','hand'],['curriculum','approved','hand'],['facil_manuals','idx_pl','none'],['training_manuals','idx_pl','none'],['studies','studies_idx','hand'],['approved','claude_notion','auto'],['idx_curriculum','claude_notion','auto'],['idx_pl','claude_notion','auto'],['approved','fc_hub','hand'],['studies_idx','fc_hub','hand'],['notion_research','fc_hub','hand'],['one_stop','enable','none','F4'],['enable','fc_hub','auto','F2'],['help_center','fc_hub','none','F1']
+];
+const A=[
+{k:'mk',t:'team',c:'#3373DF',name:'Marketing agent',was:'Marketing Analyst',who:'Marketing and marketing operations',lv:[2,4,4],
+ h:'The marketing agent needs every platform where a campaign runs or is measured, plus the Salesforce record of what each lead became.',
+ m:'hootsuite linkedin_page linkedin_ads meta_ads x youtube spotify apple sellerant meltwater advocacy ga calendar domo_sprout hubspot_forms pathfactory stova scoreapp hubspot_scoring hubspot_ads domo_hubspot domo_mql sf_opps'},
+{k:'cp',t:'team',c:'#00838F',name:'Client partner agent',was:'Sales Assistant and Prospecting Assistant',who:'Client partners and SDRs',lv:[4,9,13],
+ h:'The client partner agent needs the account, opportunity and meeting record, the seller workbooks, and outside research on each district.',
+ m:'meeting zoom outlook gong sf_leads sf_opps sf_accounts starbridge burbio map_maker territory checkin domo_pipeline domo_forecast domo_leaderboard groove zoominfo sixsense domo_mql packets public'},
+{k:'md',t:'team',c:'#7B5EA7',name:'Managing director agent',was:'MD Companion',who:'Managing directors, Christy and Christine',lv:[0,1,6],
+ h:'The managing director agent needs the pipeline and forecast every CP records, the weekly workbooks and call recordings.',
+ m:'sf_opps gong zoom territory checkin forecast_wb domo_pipeline domo_forecast domo_leaderboard forecast_call'},
+{k:'ra',t:'team',c:'#E07B39',name:'Renewal agent',was:'Renewal Assistant',who:'ESPs, and CPs who own renewals',lv:[1,5,4],
+ h:'The renewal agent needs the account and renewal dates, each school’s use of Leader in Me Online, coaching and notes, invoices, and the retention team’s own resources.',
+ m:'sf_accounts sf_opps domo_retention domo_quality resource_hub renewal_gpt impl_sheets renewal_prep renewal_call journey_notes journey_activity journey_mra kibana starbridge gong zoom training_orch rapidquote d365'},
+{k:'ca',t:'team',c:'#62BB46',name:'Coach agent',was:'Coach Assistant',who:'Coaches',lv:[0,2,2],
+ h:'The coach agent needs the session record, each school’s Journey and usage, coaching days, and the Help Center.',
+ m:'session zoom journey_reports journey_notes journey_activity journey_mra kibana training_orch domo_coaching coach_ai help_center limi'},
+{k:'oc',t:'team',c:'#C2407C',name:'Order-to-cash agent',was:'New; not among our eight proposed agents',who:'Customer operations, finance and CPs',lv:null,
+ h:'An order-to-cash agent would need the account and quote, the invoice in D365 and the receivables data in Domo. We propose it from Kacen Cox’s missing-PO work, and no team has asked for it yet.',
+ m:'sf_accounts sf_opps rapidquote contract cec d365 domo_ar missing_po'},
+{k:'lc',t:'gen',c:'#001B49',name:'Leader in Me content and approved language',was:'Resource Finder',who:'Every team agent, and anyone with a client question',lv:[3,2,2],
+ h:'The content agent knows our Leader in Me content and the approved way to talk about it, and every team agent draws on it.',
+ m:'approved idx_curriculum idx_pl studies_idx notion_research data_sources messaging claude_notion lmo_library curriculum training_manuals facil_manuals one_stop packets brand help_center enable sharepoint_sales limi calendar shop resource_hub fc_hub'},
+{k:'sr',t:'gen',c:'#8A6D00',name:'School record agent',was:'New; drawn from the renewal and coach use cases',who:'Client partners, ESPs and coaches',lv:null,
+ h:'A school record agent would answer what we know about any school: its usage, MRA results, coaching days and notes. Three team agents need the same answer.',
+ m:'sf_accounts journey_reports journey_notes journey_activity journey_mra kibana domo_kibana training_orch domo_coaching domo_quality'},
+{k:'cm',t:'gen',c:'#B23A48',name:'Client materials designer',was:'Client Materials Designer',who:'CPs, ESPs and marketing',lv:[1,4,5],
+ h:'The designer builds on-brand client documents from approved wording, our research and what we know about the client.',
+ m:'approved notion_research one_stop packets brand calendar starbridge public journey_mra'}
+];
+const BR={
+'cp|mk':'Marketing sees a lead until an SDR or CP accepts it, and the client partner sees it after. They meet in Salesforce: Leads and Opportunities. To work together, each MQL needs a lifecycle stage that sales updates, and the campaign code has to carry through to the opportunity (A1, A4, A13, A21).',
+'cp|ra':'Client partners now own about a third of renewals. Both agents need the same account history in Salesforce: Accounts, kept in notes that stay with the account when its owner changes (E3, E6).',
+'ca|ra':'Retention and coaching share Journey and Kibana. They need the ESP on each school profile kept current and a usage feed into Domo that both can read (D6, E10, D10).',
+'ca|cp':'Coaches do not have Salesforce, so Journey: FC Team Notes are the one place the two share. The agents need the same school record in both directions (D5, D6).',
+'cp|oc':'Quotes and invoices start from Salesforce: Accounts. Current contacts and CP assignments there decide whether a shipment and an invoice reach the right person (C3, C4, C11).',
+'oc|ra':'Credits, refunds and unpaid invoices shape a renewal conversation. Today retention sees D365 data only through Domo dashboards (E9, C9).',
+'cp|md':'The managing director agent reads the pipeline the client partner agent writes to, so its forecast review is only as good as the next steps and forecast categories CPs record (B1, B3, B5).',
+'cm|lc':'The designer builds from the content agent’s approved wording and research, so a wrong source becomes a wrong client document (F8).',
+'lc|mk':'Marketing’s monthly themes ask the research team for data, and published content has to stay inside what our research supports (F8, A12).',
+'lc':'Every team agent draws on the same approved content. A team agent stays accurate only if the content agent’s sources are current and approved wording is kept in one place (F4, F6, F8).',
+'sr':'The school record agent supplies what we know about a school to the team agents. It needs Kibana’s data built into a Domo page, one definition of engagement, and a way for agents to reach Leader in Me Online data (D10, E13, E14).'
+};
+const GAP={"A1":["silo","Marketing cannot see what happens to a lead after the handoff"],"A2":["hand","Campaign results are collected manually from about eight platforms"],"A3":["silo","Last year's social results are in Domo and were not moved into Hootsuite"],"A4":["verify","A campaign code in Salesforce is meant to mark who saw a campaign"],"A5":["unknown","The funnel definitions are final for Education, and how each system will record the stages is still being planned"],"A6":["trust","The lead dashboard cannot yet tell a missed follow-up from a missing entry"],"A7":["hand","Meetings and follow-up activity are entered in Salesforce manually"],"A8":["trust","Conversion tracking on LinkedIn and Meta is new and still being checked"],"A9":["unknown","Who owns each step from an ad to Salesforce"],"A10":["nodata","Opportunities that start with SDR or client partner outreach are not attributed to a source"],"A11":["reach","We can view HubSpot, the LinkedIn page and the X account, and access to the other marketing platforms is in progress"],"A12":["nodata","The current status of each campaign is not recorded in one place an agent can access"],"A13":["trust","The connection between HubSpot and Salesforce has errors that are being corrected"],"A14":["silo","Education's lead reports in Domo use the Salesforce copy, which holds only part of the HubSpot data"],"A15":["unknown","What Domo's direct HubSpot data holds for Education, and why it is reported not to work well"],"A16":["silo","Domo cannot easily separate current customers from new prospects for Education"],"A17":["silo","Education has no current dashboard of results across its campaigns"],"A18":["trust","Funnel numbers are not yet ready to report, although the definitions are final"],"A19":["unknown","Whether every inbound, outbound and referral prospect is recorded, and where each one enters"],"A20":["unknown","What Groove is used for, and who uses it"],"A21":["verify","No list limits which HubSpot contacts sync to Salesforce"],"A22":["unknown","Where the 500-point line that makes a lead qualified is set"],"A23":["unknown","What 6sense, ZoomInfo, AgileEd ConnectLink and Mobly add to HubSpot, and who uses it"],"A24":["silo","Leader in Me website sessions stopped updating in Domo in October 2025"],"A25":["unknown","Why some of our forms are PathFactory forms and others are HubSpot forms"],"A26":["unknown","Whether PathFactory's engagement score reaches HubSpot or Salesforce"],"A27":["silo","This year's organic social results are only in Hootsuite, and last year's copy in Domo is missing some measures"],"A28":["silo","Earned media, share of voice and sentiment are reported from Meltwater, outside our other systems"],"A29":["silo","Podcast results are kept in each platform and in our production partner's reports"],"A30":["unknown","Which tool records employee advocacy, and where its results are kept"],"A31":["unknown","Where responses to lead forms inside Facebook and LinkedIn ads go"],"A32":["unknown","Which of the 15 apps authorized on our X account are still in use"],"A33":["hand","Lead lists from PD events arrive days after each event, and how to assign those leads is undecided"],"B1":["hand","Client partners enter meeting results in Salesforce manually"],"B2":["trust","The closed-won number in Domo has decreased after an hourly refresh"],"B3":["define","Pipeline coverage is measured against the goal, and sales leaders want it against the gap to goal"],"B4":["silo","The territory plan is not in Salesforce"],"B5":["hand","MDs compile the weekly forecast manually in a workbook"],"B6":["nodata","The measures needed to forecast later quarters are still being built"],"B7":["verify","Starbridge fields are being mapped into Salesforce accounts and contacts"],"B8":["unknown","Whether Gong can connect to what we build"],"B9":["reach","An agent cannot connect to Salesforce or write to it without IT approval"],"B10":["unknown","How lists from outside tools are matched against existing clients"],"B11":["define","The definition of closed won is being set"],"C1":["hand","Reaching a quote takes about 20 minutes of fields, and building it takes about an hour"],"C2":["nodata","A quote does not record which lines a sponsor pays for"],"C3":["trust","Contacts are updated manually"],"C4":["nodata","Principal changes are not recorded when they happen"],"C5":["nodata","Invoice disputes are not logged with a cause"],"C6":["verify","Clients have received invoices about 30 days after posting"],"C7":["unknown","How kit and materials notes are sent to the warehouse for a new school"],"C8":["hand","Follow-up on missing purchase orders is manual"],"C9":["trust","Steve Heath's scheduled missing-PO data covers summer 2025 only"],"C10":["silo","Some open invoices have a PO number in Salesforce that D365 does not have, so they show as missing"],"C11":["nodata","Some open invoices with no PO have no CP assigned, and no dataset holds CP email addresses"],"C12":["define","The missing-PO checks do not read the same PO fields"],"C13":["unknown","Whether future-dated invoices with no PO belong in a weekly reminder"],"D1":["trust","Coaching day counts in Domo are incomplete"],"D2":["nodata","Many schools have few coach notes, and some notes are only on paper"],"D3":["unknown","Where finished coach session reports are stored, and what the form holds"],"D4":["hand","A coach writes the session report from memory after the day"],"D5":["reach","Coaches do not have Salesforce"],"D6":["silo","The ESP shown on a school's profile in Journey has not updated automatically"],"D7":["unknown","Where NPS responses are stored after a coach shares the link"],"D8":["verify","The coaching team is setting up an AI tool that reviews recorded calls"],"D9":["unknown","How long our Zoom account keeps transcripts, and who beyond the host can open them"],"D10":["silo","Kibana holds each school's use of Leader in Me Online, and its dashboards are not in use outside the product team"],"E1":["hand","Preparing for one renewal call means checking six places"],"E2":["nodata","ESPs no longer log client touchpoints"],"E3":["nodata","Much of what we know about a client is not written down"],"E4":["silo","Implementations our systems do not fit are tracked in Google Sheets"],"E5":["trust","The retention team does not rely on the Quality Health score for renewal risk"],"E6":["trust","Renewal and exit dates in Salesforce need checking before we rely on them"],"E7":["nodata","Renewal risk is judged today by what someone has heard"],"E8":["nodata","No alert exists for a new school with no workshop scheduled"],"E9":["trust","Credits and refunds are hard to see as they happen"],"E10":["unknown","How Leader in Me Online usage data gets into the Quality Health dashboard"],"E11":["unknown","Whether Salesforce records when a client's grant or sponsor funding ends"],"E12":["unknown","What the My Renewal Partner GPT does today"],"E13":["define","Teams have not agreed what counts as a school's engagement with Leader in Me Online"],"E14":["reach","Staff and our agents cannot ask about a school's Leader in Me Online data from outside the site"],"F1":["silo","The Help Center does not appear in search results"],"F2":["silo","The FC AI Hub does not include Leader in Me content"],"F3":["reach","ESPs cannot create in Notion"],"F4":["silo","Resources are stored in several places, and the links to them have changed over time"],"F5":["silo","ESPs learned about a web store promotion after the client email was sent"],"F6":["trust","Some stored documents are from earlier years"],"F7":["nodata","There is no clean, current list of our products and how they relate"],"F8":["define","Approved wording is kept in more than one place"],"F9":["unknown","Where team communication should be kept"],"F10":["unknown","Which Education resources Enable Greatness holds, and who keeps them current"]},GT={"verify":"Needs confirmation","unknown":"Unknown","silo":"Not connected","nodata":"Not collected","hand":"Manual entry","trust":"Accuracy in question","define":"Inconsistent definitions","reach":"No access"};
+const byId=Object.fromEntries(N.map(n=>[n[0],{id:n[0],l:n[1],x:n[2],y:n[3],k:n[4],g:n[5]}]));window.__LBL=Object.fromEntries(N.map(n=>[n[0],n[1]]));
+A.forEach(a=>a.set=new Set(a.m.split(' ')));window.__AG=Object.fromEntries(A.map(a=>[a.k,a.m.split(' ')]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NS='http://www.w3.org/2000/svg',$=i=>document.getElementById(i);
+const W=128,H=42;
+const CG=[['Product development',24,378,764,140],['Content development and client facilitation',390,744,764,140],['Marketing',756,1110,764,140],['Research, sales and company sites',1122,1476,764,140],['Outside FranklinCovey',1488,1800,764,140],['Our Notion indexes, built by the research team from the sources above',24,1800,936,104],['Where agents read the indexes today',24,1800,1056,104]];
+const OWN={lmo_library:'Product development',curriculum:'Product development',help_center:'Product development, to confirm (Limi copies it from Zendesk each week)',limi:'Product development',facil_manuals:'Content Development and Client Facilitation, to confirm',training_manuals:'Content Development and Client Facilitation, to confirm',brand:'Marketing',packets:'Marketing and product development',shop:'Marketing, to confirm',messaging:'Marketing',one_stop:'Research',sharepoint_sales:'Sales, to confirm',enable:'Company-wide; who keeps the Education resources current is to confirm',public:'Outside FranklinCovey',studies:'Outside FranklinCovey (the researchers who published them)',approved:'Research',idx_curriculum:'Research',idx_pl:'Research',studies_idx:'Research',notion_research:'Research',data_sources:'Research',claude_notion:'Research',fc_hub:'IT'};
+const NOTE={approved:'162 terms, 151 approved for client use, each with the document its wording comes from. No owner is named on any row.',idx_curriculum:'Four linked indexes: 332 modules, 1,305 lessons, 422 vocabulary terms (221 still have no definition on file) and 888 resources, 631 of them linked to Leader in Me Online. Loaded by hand from Scope and Sequence V1.3, the Curriculum Change Table and the Curriculum Companion; newest row August 27, 2026. Where sources disagree, Leader in Me Online 5.0 wording wins.',idx_pl:'The 10-session adult pathway and 32 trainings and workshops with product codes. The participant guides are on the still-to-load list.',studies_idx:'211 studies (154 coded for weight, independence and method) and 561 findings with page numbers. No new rows since August 26, 2026.',notion_research:'655 finished and draft pieces, 83 marked Send to a client. A weekly sweep adds new team documents every Friday.',data_sources:'503 data sources, including 26 Domo rows added October to December. Still a staging build, not field-facing.',claude_notion:'Our team reads every index live through the Claude Notion connector.',fc_hub:'Our three research bots read a copy of the indexes made October 6, 2026, which has not been rebuilt since. Sharing is off for our hub role, so no field user has reached them yet.',facil_manuals:'Not indexed. The facilitator guide pages in Notion belong to Content Development and Client Facilitation, not to us.',training_manuals:'Not indexed yet. On our still-to-load list.',lmo_library:'Leader in Me Online has no index of its own. It reaches our indexes as the source link on each module and the live link on 631 curriculum resources, which need a login to open.',studies:'Each study is audited before it enters our External Studies index.',messaging:'Positioning, brand story, personas and boilerplate. We check our wording against it before anything goes to the field; some rows are marked obsolete.'};
+const DOMO_NOTE='We read Domo only through Eve\'s signed-in browser. There is no Domo account for an agent and no Domo connector yet, so an agent cannot read this today.';
+$('lanes').innerHTML=LANES.map(([t,x])=>`<text class="lane" x="${x}" y="42" text-anchor="middle">${t}</text>`).join('')+`<text class="lane" x="912" y="722" text-anchor="middle">Answers and content every team draws on: where it comes from, the indexes we built from it, and where agents read it</text><line x1="20" x2="1800" y1="702" y2="702" stroke="currentColor" stroke-opacity=".15"/><text class="lane" x="30" y="752" style="font-size:13px">Where the content comes from, by the team that keeps it current</text>`+CG.map(([t,x1,x2,y1,h])=>`<rect x="${x1}" y="${y1}" width="${x2-x1}" height="${h}" rx="12" fill="currentColor" fill-opacity=".04"/><text class="lane" x="${h>100?(x1+x2)/2:x1+12}" y="${y1+18}" text-anchor="${h>100?'middle':'start'}" style="font-size:13px">${t}</text>`).join('');
+function wrap(t){const L=[];let c='';for(const w of t.split(' ')){if(c&&(c+' '+w).length>16){L.push(c);c=w}else c=c?c+' '+w:w}L.push(c);return L}
+function gl(id){return (byId[id].g||'').split(' ').filter(g=>GAP[g])}
+function gc(id){return gl(id).length}
+function glist(ids){return ids.length?`<ul class="glist">${ids.map(g=>`<li><b>${g}</b><span>${esc(GAP[g][1])}</span><em>${esc(GT[GAP[g][0]]||'')}</em></li>`).join('')}</ul>`:'<p class="gaps">None recorded yet</p>'}
+$('nodes').innerHTML=N.map(([id,l,x,y,k])=>{const ls=wrap(l),cls=k==='t'?'step':k==='p'?'planned':'';
+ return `<g class="node ${cls}" data-id="${id}" tabindex="0" role="button" aria-label="${esc(l)}"><rect x="${x-W/2}" y="${y-Math.max(H,ls.length*14.5+10)/2}" width="${W}" height="${Math.max(H,ls.length*14.5+10)}" rx="8"/>${ls.map((s,i)=>`<text x="${x}" y="${y+4+(i-(ls.length-1)/2)*14.5}" text-anchor="middle">${esc(s)}</text>`).join('')}${gc(id)?`<g class="badge"><circle cx="${x+W/2-2}" cy="${y-H/2+2}" r="10"/><text x="${x+W/2-2}" y="${y-H/2+6}" text-anchor="middle">${gc(id)}</text></g>`:''}</g>`}).join('');
+document.querySelectorAll('#nodes .badge').forEach(b=>{b.dataset.id=b.parentNode.dataset.id;$('nodes').appendChild(b)});
+function pt(a,b){const A_=byId[a],B=byId[b];let x1=A_.x,y1=A_.y,x2=B.x,y2=B.y;const dx=x2-x1,dy=y2-y1;
+ const cut=(dx,dy)=>{const sx=Math.abs(dx)>0?(W/2)/Math.abs(dx):1e9,sy=Math.abs(dy)>0?(H/2)/Math.abs(dy):1e9;return Math.min(sx,sy)};
+ const s=cut(dx,dy);return[x1+dx*s,y1+dy*s,x2-dx*s,y2-dy*s]}
+window.__E=E;
+$('edges').innerHTML=E.map(([a,b,t,g],i)=>{const[x1,y1,x2,y2]=pt(a,b);return `<path class="e ${t}" data-i="${i}" d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#ar)"><title>${esc(byId[a].l)} to ${esc(byId[b].l)}: ${t==='hand'?'manual entry':t==='none'?'no connection':t}${g?' ('+g+')':''}</title></path>`}).join('');
+const sel=new Set();let fb=null,db=null,me=null,meId=null,saving=0;
+function btn(a){const b=document.createElement('button');b.type='button';b.className='ab';b.style.setProperty('--c',a.c);b.textContent=a.name;b.setAttribute('aria-pressed','false');b.onclick=()=>{sel.has(a.k)?sel.delete(a.k):sel.add(a.k);draw()};a.btn=b;return b}
+A.forEach(a=>$(a.t==='team'?'teamBtns':'genBtns').appendChild(btn(a)));
+$('clear').onclick=()=>{sel.clear();draw()};
+window.__pick=keys=>{sel.clear();keys.forEach(k=>sel.add(k));draw()};
+function lvBar(lv){if(!lv)return '<p class="kind">No use cases yet; this agent is new on this map.</p>';const t=lv[0]+lv[1]+lv[2];return `<p>${t} proposed use cases: ${lv[0]} at level 1, ${lv[1]} at level 2, ${lv[2]} at level 3. <span class="lvl">${lv[2]/t>=.5?'Needs a frontier reasoning model':'Needs a strong general model, and a frontier model for its level 3 work'}</span></p>`}
+function gapsOf(a){const s=new Set();a.set.forEach(id=>(byId[id].g||'').split(' ').filter(Boolean).forEach(g=>s.add(g)));E.forEach(([x,y,t,g])=>{if(a.set.has(x)&&a.set.has(y)&&g)g.split(' ').forEach(z=>s.add(z))});return[...s].sort((p,q)=>p[0]===q[0]?(+p.slice(1))-(+q.slice(1)):p<q?-1:1)}
+const MKT=[['Right','Ours'],['Shared','Shared'],['No longer','Used to'],['Not ours','Not ours'],['Unsure','Unsure']],MKG=[['Right','Yes'],['Not needed','Not needed'],['Unsure','Unsure']];
+const PH={'Shared':'Shared with which team?','No longer':'What do you use now?','Not ours':'Whose is it, if you know?','Not needed':'Why not?','Unsure':'What would help you decide?'};
+function mark(a,id){return fb?.marks?.[a.k]?.[id]||''}
+function card(a){const ms=[...a.set].map(id=>byId[id]);const g=gapsOf(a);
+ return `<div class="card" style="border-left:6px solid ${a.c}" data-k="${a.k}"><span class="kind">${a.t==='team'?'Team agent':'General agent'}${a.was?' · on the scoping page: '+esc(a.was):''}</span><h2>${esc(a.name)}</h2><p class="kind">Used by ${esc(a.who)}</p>
+ <h3>Hypothesis</h3><p>${esc(a.h)}</p>${lvBar(a.lv)}
+ <h3>The ${ms.length} systems and steps it would need</h3><p>${ms.map(n=>`<span class="pill">${esc(n.l)}</span>`).join(' ')}</p>
+ <details><summary>Open gaps on these systems (${g.filter(x=>GAP[x]).length})</summary>${glist(g.filter(x=>GAP[x]))}</details>
+ ${BR[a.k]?`<h3>Why the other agents depend on it</h3><p>${esc(BR[a.k])}</p>`:''}</div>`}
+function draw(){
+ A.forEach(a=>a.btn.setAttribute('aria-pressed',sel.has(a.k)));
+ const on=A.filter(a=>sel.has(a.k));
+ $('blobs').innerHTML=on.map(a=>`<g filter="url(#goo)" fill="${a.c}" opacity=".3">${[...a.set].map(id=>`<circle cx="${byId[id].x}" cy="${byId[id].y}" r="74"/>`).join('')}</g>`).join('');
+ const any=on.length>0,inS=id=>on.some(a=>a.set.has(id));
+ document.querySelectorAll('.node').forEach(g=>{const id=g.dataset.id;g.classList.toggle('dim',any&&!inS(id));g.classList.toggle('on',any&&inS(id))});
+ document.querySelectorAll('#nodes .badge').forEach(b=>b.classList.toggle('dim',any&&!inS(b.dataset.id)));
+ document.querySelectorAll('.e').forEach(p=>{const[x,y]=E[+p.dataset.i];p.classList.toggle('dim',any&&!(inS(x)&&inS(y)))});
+ $('intro').hidden=any;
+ const st=$('status');st.hidden=!any;
+ if(any){st.textContent=on.length===1?`${on[0].name}: ${on[0].set.size} systems and steps`:`${on.length} agents selected; scroll down to see where they meet`}$('cards').innerHTML=on.map(card).join('');
+ const b=$('bridge');
+ if(on.length===2){const[p,q]=on,sh=[...p.set].filter(i=>q.set.has(i)).map(i=>byId[i].l);const key=[p.k,q.k].sort().join('|');
+  const cross=E.filter(([x,y,t])=>t!=='auto'&&((p.set.has(x)&&q.set.has(y))||(q.set.has(x)&&p.set.has(y)))).map(e=>e[3]).filter(Boolean).join(' ');
+  b.hidden=false;b.innerHTML=`<h2>Where the ${esc(p.name)} and the ${esc(q.name)} meet</h2><h3>Systems both would need (${sh.length})</h3><p>${sh.length?sh.map(s=>`<span class="pill">${esc(s)}</span>`).join(''):'None. They would share information only through another agent.'}</p><h3>What would have to connect for them to work together</h3><p>${esc(BR[key]||(cross?'The connections between their systems that are manual, missing or unknown carry these gaps: '+[...new Set(cross.split(' '))].join(', ')+'.':'We have not recorded a gap between these two yet. Tell us what passes between your teams.'))}</p>`}
+ else b.hidden=true;
+}
+document.addEventListener('click',e=>{const t=e.target.closest('.mk button');if(t){setMark(t.dataset.a,t.dataset.n,t.dataset.v);return}
+ if(e.target.closest('#ngap .x')){$('ngap').hidden=true;return}
+ const n=e.target.closest('.node');if(n){const id=n.dataset.id,hit=A.filter(a=>a.set.has(id));document.querySelectorAll('.node.sel').forEach(x=>x.classList.remove('sel'));n.classList.add('sel');
+  const ng=$('ngap');ng.hidden=false;ng.innerHTML=`<button type="button" class="x" aria-label="Close">×</button><span class="kind">System on the map</span><h2>${esc(byId[id].l)}</h2>${OWN[id]?`<p><b>Kept current by:</b> ${esc(OWN[id])}</p>`:''}${NOTE[id]||id.startsWith('domo_')||id==='missing_po'?`<p>${esc(NOTE[id]||DOMO_NOTE)}</p>`:''}<p class="kind">${hit.length?'In the circles for '+hit.map(a=>esc(a.name)).join(', '):'Not in any proposed circle yet'}</p><h3>Open gaps (${gc(id)})</h3>${glist(gl(id))}`;
+  if(matchMedia('(max-width:1099px)').matches)ng.scrollIntoView({behavior:'smooth',block:'nearest'})}});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('node')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+let tm=null;document.addEventListener('input',e=>{if(e.target.matches('input.nt')){fb=fb||{};const a=e.target.dataset.a,n=e.target.dataset.n,no={...(fb.notes||{})};no[a]={...(no[a]||{}),[n]:e.target.value};fb.notes=no;clearTimeout(tm);tm=setTimeout(save,700);return}if(e.target.matches('textarea[data-a]')){fb=fb||{};fb.missing={...(fb.missing||{}),[e.target.dataset.a]:e.target.value};clearTimeout(tm);tm=setTimeout(save,700)}});
+function setMark(a,n,v){fb=fb||{};const m={...(fb.marks||{})};m[a]={...(m[a]||{})};m[a][n]=m[a][n]===v?'':v;fb.marks=m;
+ document.querySelectorAll(`.mk button[data-a="${a}"][data-n="${n}"]`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===m[a][n]));
+ const inp=document.querySelector(`input.nt[data-a="${a}"][data-n="${n}"]`);if(inp){const v=m[a][n];inp.placeholder=PH[v]||'Add a note';const show=(v&&v!=='Right')||inp.value;if(show&&inp.hidden){inp.hidden=false;inp.focus()}else if(!show)inp.hidden=true}save()}
+async function save(){if(!db||!meId)return;const k=[...sel];try{await db.doc('feedback/'+meId).set({marks:fb.marks||{},notes:fb.notes||{},missing:fb.missing||{},at:Date.now()});k.forEach(x=>{const s=$('sv-'+x);if(s)s.textContent='Saved '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})})}catch(err){k.forEach(x=>{const s=$('sv-'+x);if(s)s.textContent='Not saved. You may need contributor access; tell Eve.'})}}
+// names table
+const RN=[['Ads, email, social (one flow step)','Hootsuite, LinkedIn: Page, LinkedIn: Ads, Meta: Ads, X, and Client partner LinkedIn posts as a step'],['Landing page forms (one flow step)','HubSpot: Forms, PathFactory, Stova, ScoreApp'],['HubSpot','HubSpot: Lead Scoring, HubSpot: Forms, HubSpot: Ads'],['Lead in Salesforce','Salesforce: Leads'],['Opportunity','Salesforce: Opportunities'],['Domo (lead dashboard, campaign report)','Domo: Education MQL Pages'],['Domo (six HubSpot datasets)','Domo: HubSpot Datasets'],['Domo (K-12 Pipeline, Forecast, Leaderboard)','Domo: K-12 Pipeline, Domo: K-12 Forecast, Domo: Leaderboard'],['Seller workbooks','FY27 Territory Plan, FY27 CP+MD Check-In, FY27 MD Forecast Workbook'],['Account research','Starbridge, Burbio, Public Sources'],['Salesforce (account and contacts)','Salesforce: Accounts'],['Contract','Signed contract (a step)'],['CEC and warehouse','CEC fulfillment (a step)'],['Domo (Open AR, invoices, missing-PO reports)','Domo: Open AR Datasets, Domo: Missing-PO Alert (planned)'],['Session report','Journey: Session Reports'],['Journey (coach notes and FC team notes)','Journey: FC Team Notes'],['Domo (Kibana connector)','Domo: Kibana Connector'],['Domo (coaching day counts)','Domo: Coaching Day Counts'],['Domo (retention dashboard, account dashboard)','Domo: Retention Dashboard'],['Quality Health','Domo: Quality Health'],['Leader in Me Online (sign-ins, resources, MRA)','Journey: Activity, Journey: Measurable Results'],['Created in (Notion, Google Docs and Sheets)','Notion: Research Library, Notion: Approved Wording'],['Stored in (One Stop, Resource Hub, Help Center)','Research One Stop, Retention Resource Hub, Leader in Me Help Center'],['Company SharePoint','SharePoint: Enable Greatness, SharePoint: Sales Site'],['Limi, the AI on Leader in Me Online','Limi'],['Journey, inside Leader in Me Online','Journey: Session Reports, Journey: FC Team Notes, Journey: Activity, Journey: Measurable Results'],['Hootsuite, LinkedIn and Meta','Hootsuite, LinkedIn: Page, LinkedIn: Ads, Meta: Ads'],['X (formerly Twitter)','X'],['Podcast platforms and Sellerant reports','YouTube, Spotify, Apple Podcasts, Sellerant Reports'],['Employee advocacy tool','Employee Advocacy Platform (product name to confirm)'],['PathFactory, Stova and the quiz platform','PathFactory, Stova, ScoreApp'],['6sense, ZoomInfo, AgileEd ConnectLink and Mobly','6sense, ZoomInfo, AgileEd ConnectLink, Mobly'],['Sprout Social history in Domo','Domo: Sprout Social History'],['Zoom transcripts','Zoom'],['Outlook calendar and email','Outlook'],['Seller workbooks in Google Drive','FY27 Territory Plan, FY27 CP+MD Check-In, FY27 MD Forecast Workbook'],['Coach session reports','Journey: Session Reports'],['Account workbooks in Google Sheets','Implementation Tracking Sheets'],["Coaching team's AI tool",'Coaching Call Feedback Tool (product name to confirm)'],['My Renewal Partner','My Renewal Partner GPT'],['Our research library','Notion: Research Library']];
+$('nameRows').innerHTML=RN.map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('');
+draw();
+
+}
+
+// ===== walk-through =====
+{
+const $=i=>document.getElementById(i);
+const WS=[['Follow one district','A simplified story to show how our systems work together. It is imperfect on purpose, and your corrections and additions are what make it right. We follow one district from first contact to renewal. Each column is a team.'],['Marketing reaches the district','Marketing runs the ads, social posts, email and events. Results land in Hootsuite, the ad platforms and HubSpot.'],['Marketing operations scores the lead','Marketing operations sets the lead scoring in HubSpot. A lead that reaches 500 points goes to Salesforce, where an SDR or client partner accepts or rejects it.'],['The client partner and MD win the business','The client partner works the opportunity in Salesforce, with account research, meetings and the weekly forecast with their MD.'],['The CEC team books the order','The client partner builds the quote in RapidQuote. Once the contract is signed, our CEC team enters the order and D365 invoices it.'],['Coaches support the school','Coaches deliver coaching days and write session reports in Journey. Leader in Me Online records the school\'s usage and MRA results.'],['Retention renews the school','The retention team prepares the renewal from the account, usage, coaching notes and MRA results.'],['Every team draws on our content','Product development, marketing and our research team keep the content current. We built Notion indexes from it so an agent reads checked wording.'],['Where AI comes in','An AI agent can only answer from what these systems hold and how they connect. The red and dashed lines are where it would guess: data typed by hand, or data that never arrives. Getting this map right is what makes an agent accurate.'],['The proposed agents','Each circle is one proposed agent and the systems it would need. These three would serve every team. Next, we follow eight pieces of information our teams create: where each one starts, how the team shares it and where it moves.']];
+const LN=[[192,2],[534,3],[846,4],[1104,5],[1344,7],[1656,6]];
+function stepXY(x,y){if(y>=690)return 8;return LN.reduce((b,c)=>Math.abs(c[0]-x)<Math.abs(b[0]-x)?c:b)[1]}
+const nodeStep={};document.querySelectorAll('#nodes .node').forEach(g=>{const id=g.dataset.id,r=g.querySelector('rect');const x=+r.getAttribute('x')+(+r.getAttribute('width'))/2,y=+r.getAttribute('y')+(+r.getAttribute('height'))/2;nodeStep[id]=stepXY(x,y)});
+const laneEls=[...document.querySelectorAll('#lanes>*')].map(el=>{const y=+(el.getAttribute('y')||el.getAttribute('y1')||0),x=+(el.getAttribute('x')||0);return[el,y>=690?8:1]});
+let W=0;
+function apply(){const on=W>0;$('walk').hidden=!on;const ag=on&&W===WS.length,ai=on&&W===WS.length-1;$('map').classList.toggle('wk-ai',ai);if(window.__pick)window.__pick(ag?['lc','sr','cm']:[]);const vis=on&&W>8?8:W;
+ document.querySelectorAll('#nodes .node').forEach(g=>{g.classList.toggle('wk-off',on&&nodeStep[g.dataset.id]>vis);g.classList.toggle('wk-new',on&&nodeStep[g.dataset.id]===vis&&!ag&&!ai)});
+ document.querySelectorAll('#nodes .badge').forEach(b=>b.classList.toggle('wk-off',on&&nodeStep[b.dataset.id]>vis));
+ document.querySelectorAll('#edges .e').forEach(p=>{const i=+p.dataset.i,ed=window.__E[i];p.classList.toggle('wk-off',on&&(nodeStep[ed[0]]>vis||nodeStep[ed[1]]>vis))});
+ laneEls.forEach(([el,st])=>el.classList.toggle('wk-off',on&&st>vis));
+ if(on){$('wkN').textContent=`Step ${W} of ${WS.length}`;$('wkH').textContent=WS[W-1][0];$('wkP').textContent=WS[W-1][1];$('wkBack').disabled=W===1;$('wkNext').textContent=W===WS.length?'Follow the information':'Next'}}
+$('wkStart').onclick=()=>{W=1;apply();$('walk').scrollIntoView({behavior:'smooth',block:'start'})};
+$('wkNext').onclick=()=>{if(W>=WS.length){W=0;apply();$('exStart').click();return}W++;apply()};
+$('wkBack').onclick=()=>{if(W>1){W--;apply()}};
+$('wkEnd').onclick=()=>{W=0;apply()};
+document.addEventListener('keydown',e=>{if(!W||e.target.closest('input,textarea'))return;if(e.key==='ArrowRight'){$('wkNext').click()}else if(e.key==='ArrowLeft'){$('wkBack').click()}else if(e.key==='Escape'){$('wkEnd').click()}});
+}
+
+
+// ===== follow the information =====
+{
+const $=i=>document.getElementById(i);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FORM_URL='';
+const INFO=[{"n": "A school's account, from first contract to renewal", "by": "Client partners", "src": "sf_accounts", "share": "Other teams look it up in Salesforce, and Domo copies it into the Education Accounts dataset behind the retention pages. Domo keeps only the current state, not the history.", "move": "Salesforce sends it to Domo: Retention Dashboard and to the school's profile in Journey on its own. For each quote, someone retypes it into RapidQuote.", "know": "Salesforce: Accounts feeds the retention dashboard and Journey automatically.", "conf": "Renewal and exit dates need checking before we rely on them, and the ESP on a school's Journey profile has not been updating.", "stop": "Principal changes are logged only when someone hears of one, and the territory plan never reaches Salesforce.", "e": [["sf_accounts", "domo_retention"], ["sf_accounts", "journey_notes"], ["sf_accounts", "rapidquote"], ["territory", "sf_accounts"], ["domo_retention", "renewal_prep"]]}, {"n": "Opportunities and the weekly forecast", "by": "Client partners, then MDs", "src": "sf_opps", "share": "Domo's K-12 Pipeline, Forecast and Leaderboard pages pull from Salesforce about every hour on weekdays, and MDs bring the numbers to the Thursday forecast call.", "move": "Salesforce feeds the Domo pages on its own. MDs then copy the forecast into their workbook by hand.", "know": "Salesforce: Opportunities feeds the Domo pipeline, forecast and leaderboard pages automatically, and one pipeline dataset keeps a copy of every refresh since October 14.", "conf": "The closed-won number in Domo has dropped after an hourly refresh, and the definition of closed won is still being set.", "stop": "MDs retype the weekly forecast into a workbook, and meetings reach Salesforce only when a client partner types them in.", "e": [["sf_opps", "domo_pipeline"], ["sf_opps", "domo_forecast"], ["sf_opps", "domo_leaderboard"], ["domo_forecast", "forecast_wb"], ["forecast_wb", "forecast_call"], ["meeting", "sf_opps"], ["outlook", "sf_opps"]]}, {"n": "Orders and new invoices", "by": "Our CEC team books the order from the client partner's quote, and D365 invoices it", "src": "d365", "share": "Finance and customer operations read the open invoices in Domo, and Steve Heath keeps a D365 list of invoices missing a PO.", "move": "D365 sends invoices to Domo through Microsoft Fabric on its own. A planned weekly alert would tell sellers which orders are missing a PO.", "know": "D365 invoices reach Domo's Open AR datasets automatically.", "conf": "How a signed contract becomes an order in D365, and how kit and materials notes reach the warehouse for a new school.", "stop": "The PO number in Salesforce does not reach D365, so some invoices look like they are missing a PO when they have one. Follow-up on missing POs is done by hand.", "e": [["sf_accounts", "rapidquote"], ["rapidquote", "contract"], ["contract", "cec"], ["cec", "d365"], ["d365", "domo_ar"], ["domo_ar", "missing_po"], ["sf_opps", "d365"]]}, {"n": "Leads from our marketing", "by": "Marketing and marketing operations", "src": "hubspot_scoring", "share": "Marketing reviews leads in HubSpot, and Domo's MQL pages show how many reach client partners.", "move": "At 500 points HubSpot sends a lead to Salesforce on its own. A client partner or SDR then turns it into an opportunity by hand.", "know": "HubSpot sends qualified leads to Salesforce automatically.", "conf": "Whether every event, outbound and referral prospect is recorded and where each one enters, and what Domo's direct HubSpot data holds.", "stop": "Marketing cannot see what happens to a lead after the handoff, and Education's lead reports in Domo read a Salesforce copy that holds only part of the HubSpot data.", "e": [["hubspot_forms", "hubspot_scoring"], ["stova", "hubspot_scoring"], ["hubspot_scoring", "sf_leads"], ["hubspot_scoring", "domo_hubspot"], ["sf_leads", "sf_opps"], ["sf_opps", "domo_mql"]]}, {"n": "Coaching sessions and coaching days", "by": "Coaches", "src": "journey_reports", "share": "Coaches write session reports in Journey, and coaching days are scheduled in Training Orchestra.", "move": "Training Orchestra sends coaching days to Domo on its own. Session reports are written by hand after the day.", "know": "Coaching days flow from Training Orchestra into Domo automatically.", "conf": "Where finished session reports are stored and what the form holds, and coaching day counts in Domo are incomplete.", "stop": "A coach writes the report from memory after the day, some notes are only on paper, and coaches do not have Salesforce.", "e": [["session", "journey_reports"], ["journey_reports", "journey_notes"], ["journey_notes", "kibana"], ["training_orch", "domo_coaching"]]}, {"n": "A school's use of Leader in Me Online and its MRA results", "by": "Schools, as they use the site; Product: Ed Tech keeps the data", "src": "journey_activity", "share": "Product: Ed Tech reads usage in Kibana. Limi answers from a school's activity and MRA scores, along with the resource library, the curriculum and our support documents.", "move": "Usage and MRA results flow into Kibana on their own, and the Kibana feeds already arrive in Domo.", "know": "Leader in Me Online sends activity and MRA results to Kibana automatically.", "conf": "Whether the Kibana feeds in Domo still refresh (no Education page reads them yet), and how usage gets into the Quality Health dashboard.", "stop": "Kibana's dashboards are not used outside the product team, and staff cannot ask about a school's usage from outside the site.", "e": [["journey_activity", "kibana"], ["journey_mra", "kibana"], ["kibana", "domo_kibana"], ["journey_activity", "domo_quality"], ["journey_activity", "limi"], ["journey_mra", "limi"]]}, {"n": "Leader in Me research and approved wording", "by": "Our research team", "src": "studies_idx", "share": "Our Notion indexes hold 211 studies, 561 findings and 151 approved Building Blocks, and the research cards and battle cards are built from them.", "move": "Claude reads the indexes live through the Notion connection. The FC AI Hub bots read a copy we froze on October 6.", "know": "Claude reads our Notion indexes live, so new studies and approved wording reach it the day we add them.", "conf": "Who keeps the Education resources on Enable Greatness current, and approved wording is kept in more than one place.", "stop": "The FC AI Hub misses anything we have added since October 6, and resources in One Stop do not reach Enable Greatness.", "e": [["studies", "studies_idx"], ["approved", "claude_notion"], ["approved", "fc_hub"], ["studies_idx", "fc_hub"], ["notion_research", "fc_hub"], ["one_stop", "enable"], ["enable", "fc_hub"]]}, {"n": "Our product offerings", "by": "Marketing and product development", "src": "packets", "share": "Client partners pull product packets from the Product Packet Library, and the Leader in Me Shop lists what schools can buy.", "move": "None of these connect to each other or to Salesforce on the map today.", "know": "Marketing and product development keep the Product Packet Library.", "conf": "Who keeps the Leader in Me Shop current.", "stop": "There is no clean, current list of our products and how they relate, and ESPs learned about a web store promotion after the client email went out.", "e": [], "x": ["shop", "brand", "messaging"]}];
+let X=0;
+$('exPick').innerHTML=INFO.map((d,i)=>`<option value="${i+1}">${esc(d.n)}</option>`).join('');
+function show(){const on=X>0,map=$('map');$('ex').hidden=!on;$('exBody').hidden=!on;map.classList.toggle('ex-on',on);
+ document.querySelectorAll('#map .ex-hit,#map .ex-src').forEach(el=>el.classList.remove('ex-hit','ex-src'));
+ if(!on)return;const d=INFO[X-1];
+ $('exN').textContent=`${X} of ${INFO.length}`;$('exPick').value=String(X);$('exBack').disabled=X===1;
+ $('exNext').textContent=X===INFO.length?(FORM_URL?'Open the form':'Done'):'Next';
+ $('exBody').innerHTML=`<div class="ib-main"><p><b>Who creates it:</b> ${esc(d.by)}.</p><p><b>Where it starts, our source of truth:</b> ${esc((window.__LBL||{})[d.src]||d.src)}</p><p><b>How the team shares it:</b> ${esc(d.share)}</p><p><b>How it moves to other systems:</b> ${esc(d.move)}</p></div>
+ <div class="ib-st"><p><span class="st k">What we know</span>${esc(d.know)}</p><p><span class="st c">What we need confirmed</span>${esc(d.conf)}</p><p><span class="st s">Where it stops</span>${esc(d.stop)}</p></div>`;
+ const ids=new Set([d.src,...(d.x||[])]);d.e.forEach(([a,b])=>{ids.add(a);ids.add(b)});
+ document.querySelectorAll('#nodes .node').forEach(g=>{if(ids.has(g.dataset.id)){g.classList.add('ex-hit');if(g.dataset.id===d.src)g.classList.add('ex-src')}});
+ const E=window.__E||[];let first=null;
+ d.e.forEach(([a,b])=>{const i=E.findIndex(e=>e[0]===a&&e[1]===b);const p=document.querySelector(`#edges .e[data-i="${i}"]`);if(p){p.classList.add('ex-hit');first=first||p}});
+ const tgt=document.querySelector('#nodes .node.ex-src')||first;
+ if(tgt){const sc=map.closest('.scroll'),r=tgt.getBoundingClientRect(),c=sc.getBoundingClientRect();sc.scrollBy({left:(r.left+r.width/2)-(c.left+c.width/2),behavior:'smooth'})}}
+$('exStart').onclick=()=>{if(!$('walk').hidden)$('wkEnd').click();if(window.__pick)window.__pick([]);X=1;show();$('ex').scrollIntoView({behavior:'smooth',block:'start'})};
+$('exPick').onchange=e=>{X=+e.target.value;show()};
+$('exNext').onclick=()=>{if(X>=INFO.length){X=0;show();if(FORM_URL)window.open(FORM_URL,'_blank','noopener');return}X++;show()};
+$('exBack').onclick=()=>{if(X>1){X--;show()}};
+$('exEnd').onclick=()=>{X=0;show()};
+$('wkStart').addEventListener('click',()=>{X=0;show()});
+document.addEventListener('keydown',e=>{if(!X||e.target.closest('input,textarea,select'))return;if(e.key==='ArrowRight')$('exNext').click();else if(e.key==='ArrowLeft')$('exBack').click();else if(e.key==='Escape')$('exEnd').click()});
+}
+</script>
+</body>
+</html>
